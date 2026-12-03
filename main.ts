@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 
 // One Emoji for Your Wallet Today.
 // The wallet is dead. Not resting, not dipping — dead. Funeral's booked.
@@ -22,7 +22,12 @@ if (bytes.length === 0 || bytes.length > 280) {
 
 mkdirSync("/output", { recursive: true });
 // Write the raw bytes only — no trailing newline, no BOM, nothing else.
-writeFileSync(OUT_PATH, bytes);
+// Atomic write: stage the bytes in a temp file in the same directory, then
+// rename over the entry. A rename within one directory is atomic, so a
+// crash mid-write can never leave a half-written entry.txt behind.
+const tmpPath = `${OUT_PATH}.tmp`;
+writeFileSync(tmpPath, bytes);
+renameSync(tmpPath, OUT_PATH);
 
 // Read it back and confirm the file is byte-for-byte the one emoji.
 const written = readFileSync(OUT_PATH);
